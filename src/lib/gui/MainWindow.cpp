@@ -162,7 +162,8 @@ MainWindow::MainWindow()
 
 #ifdef Q_OS_MACOS
   // Route native quits (Cmd+Q / Apple menu Quit / Dock "Quit") to the usual close-to-tray decision instead.
-  installQuitHandler([this] { return !maybeHideToTray(); });
+  // QApplication::quit() also ends up here on macOS, so a quit we asked for ourselves must not hide to tray
+  installQuitHandler([this] { return m_quitting || !maybeHideToTray(); });
 #endif
 }
 MainWindow::~MainWindow()
@@ -929,6 +930,12 @@ bool MainWindow::maybeHideToTray()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+  // Qt closes every window again while terminating the quit we started
+  if (m_quitting) {
+    event->accept();
+    return;
+  }
+
   if (event->spontaneous() && maybeHideToTray()) {
     event->ignore();
     return;
@@ -945,6 +952,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
   disconnect(m_logDock->toggleViewAction(), &QAction::toggled, nullptr, nullptr);
 
   event->accept();
+  m_quitting = true;
   QApplication::quit();
 }
 
