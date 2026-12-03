@@ -8,6 +8,7 @@
 
 #include "server/Server.h"
 
+#include "arch/Arch.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
 #include "deskflow/AppUtil.h"
@@ -453,6 +454,8 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
   // since that's a waste of time we skip that and just warp the
   // mouse.
   if (m_active != dst) {
+    const double switchStart = Arch::time();
+
     // leave active computer
     if (!m_active->leave()) {
       // cannot leave computer
@@ -495,8 +498,8 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
     if (m_enableClipboard) {
       // send the clipboard data to new active computer
       for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
-        // Hackity hackity hack
-        if (m_clipboards[id].m_clipboard.marshall().size() > (m_maximumClipboardSize * 1024)) {
+        // m_clipboardData is the marshalled m_clipboard; don't marshall megabytes again just for the size
+        if (m_clipboards[id].m_clipboardData.size() > (m_maximumClipboardSize * 1024)) {
           continue;
         }
         m_active->setClipboard(id, &m_clipboards[id].m_clipboard);
@@ -505,6 +508,7 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
 
     auto *info = new Server::SwitchToComputerInfo(m_active->getName());
     m_events->addEvent(Event(EventTypes::ServerComputerSwitched, this, info));
+    LOG_DEBUG("switch to \"%s\" took %.1f ms", getName(m_active).c_str(), (Arch::time() - switchStart) * 1000.0);
   } else {
     m_active->mouseMove(x, y);
   }
@@ -1456,6 +1460,7 @@ void Server::onClipboardChanged(const BaseClientProxy *sender, ClipboardID id, u
   std::string data = clipboard.m_clipboard.marshall();
   if (data.size() > m_maximumClipboardSize * 1024) {
     LOG_WARN("not sending clipboard data, exceeds limit: %i KB", m_maximumClipboardSize);
+    clipboard.m_clipboardData = data; // keep it in step with m_clipboard, switchComputer() checks its size
     return;
   }
 

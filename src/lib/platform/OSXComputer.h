@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "deskflow/Clipboard.h"
 #include "deskflow/PlatformComputer.h"
 #include "platform/OSXClipboard.h"
 #include "platform/OSXPowerManager.h"
@@ -257,6 +258,9 @@ private:
 
   // clipboards
   OSXClipboard m_pasteboard;
+  // last read of m_pasteboard and the pasteboard change count it was read at
+  mutable Clipboard m_pasteboardCache;
+  mutable long m_pasteboardChangeCount = -1;
   uint32_t m_sequenceNumber;
 
   // screen saver stuff

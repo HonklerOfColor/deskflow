@@ -34,6 +34,7 @@
 #include "platform/OSXScreenSaver.h"
 
 #include <AppKit/NSEvent.h>
+#include <AppKit/NSPasteboard.h>
 #include <AvailabilityMacros.h>
 #include <IOKit/hidsystem/event_status_driver.h>
 #include <Foundation/Foundation.h>
@@ -238,7 +239,13 @@ void *OSXComputer::getEventTarget() const
 
 bool OSXComputer::getClipboard(ClipboardID, IClipboard *dst) const
 {
-  Clipboard::copy(dst, &m_pasteboard);
+  // reading the pasteboard converts every format (images to BMP) and the server asks on every switch
+  // away from this computer, so only read it again when it changed
+  const long changeCount = [[NSPasteboard generalPasteboard] changeCount];
+  if (changeCount != m_pasteboardChangeCount && Clipboard::copy(&m_pasteboardCache, &m_pasteboard)) {
+    m_pasteboardChangeCount = changeCount;
+  }
+  Clipboard::copy(dst, &m_pasteboardCache);
   return true;
 }
 
