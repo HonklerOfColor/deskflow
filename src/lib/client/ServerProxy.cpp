@@ -200,7 +200,9 @@ ServerProxy::ConnectionResult ServerProxy::parseHandshakeMessage(const uint8_t *
 ServerProxy::ConnectionResult ServerProxy::handleMessage(const uint8_t *code)
 {
   const auto result = parseMessage(code);
-  if (result == ConnectionResult::Okay) {
+  // motion is the bulk of the traffic and both ends use TCP_NODELAY, so a reply per move only doubles the packets
+  const bool isMotion = memcmp(code, kMsgDMouseMove, 4) == 0 || memcmp(code, kMsgDMouseRelMove, 4) == 0;
+  if (result == ConnectionResult::Okay && !isMotion) {
     // send a reply.  this is intended to work around a delay when
     // running a linux server and an OS X (any BSD?) client.  the
     // client waits to send an ACK (if the system control flag
