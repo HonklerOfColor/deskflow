@@ -17,22 +17,48 @@
      <verstretch>0</verstretch>
     </sizepolicy>
    </property>
+   <property name="styleSheet">
+    <string notr="true">#lblComputerName { font-weight: 600; }
+#rbModeServer, #rbModeClient {
+  padding: 11px 15px;
+  border: 1px solid rgba(128, 128, 128, 90);
+  border-radius: 10px;
+  background-color: rgba(128, 128, 128, 20);
+}
+#rbModeServer:hover, #rbModeClient:hover { background-color: rgba(128, 128, 128, 40); }
+#rbModeServer:checked, #rbModeClient:checked {
+  padding: 10px 14px;
+  border: 2px solid palette(highlight);
+}</string>
+   </property>
    <layout class="QVBoxLayout" name="_2">
     <property name="spacing">
-     <number>3</number>
+     <number>8</number>
+    </property>
+    <property name="leftMargin">
+     <number>12</number>
+    </property>
+    <property name="topMargin">
+     <number>10</number>
+    </property>
+    <property name="rightMargin">
+     <number>12</number>
+    </property>
+    <property name="bottomMargin">
+     <number>4</number>
     </property>
     <item>
      <widget class="QWidget" name="widget" native="true">
       <property name="minimumSize">
        <size>
         <width>0</width>
-        <height>28</height>
+        <height>32</height>
        </size>
       </property>
       <property name="maximumSize">
        <size>
         <width>16777215</width>
-        <height>28</height>
+        <height>32</height>
        </size>
       </property>
       <layout class="QHBoxLayout" name="horizontalLayout_5">
@@ -168,11 +194,14 @@
           </sizepolicy>
          </property>
          <layout class="QHBoxLayout" name="horizontalLayout">
+          <property name="spacing">
+           <number>12</number>
+          </property>
           <item>
            <widget class="QRadioButton" name="rbModeServer">
             <property name="sizePolicy">
-             <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
-              <horstretch>0</horstretch>
+             <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+              <horstretch>1</horstretch>
               <verstretch>0</verstretch>
              </sizepolicy>
             </property>
@@ -185,8 +214,8 @@
           <item>
            <widget class="QRadioButton" name="rbModeClient">
             <property name="sizePolicy">
-             <sizepolicy hsizetype="Minimum" vsizetype="Maximum">
-              <horstretch>0</horstretch>
+             <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+              <horstretch>1</horstretch>
               <verstretch>0</verstretch>
              </sizepolicy>
             </property>
@@ -484,6 +513,9 @@
                </property>
                <property name="text">
                 <string>&amp;Start</string>
+               </property>
+               <property name="default">
+                <bool>true</bool>
                </property>
               </widget>
              </item>

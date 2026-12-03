@@ -43,6 +43,8 @@ LogDock::LogDock(QWidget *parent)
   m_btnClose->setToolTip(tr("Close Log"));
   connect(m_btnClose, &QPushButton::clicked, this, &QDockWidget::hide);
 
+  m_lblTitle->setStyleSheet(QStringLiteral("font-weight: 600;"));
+
   auto titleWidget = new QWidget(this);
   titleWidget->installEventFilter(this);
 
