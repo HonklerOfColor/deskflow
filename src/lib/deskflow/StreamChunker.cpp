@@ -6,48 +6,57 @@
 
 #include "deskflow/StreamChunker.h"
 
-#include "base/Event.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
-#include "deskflow/ClipboardChunk.h"
+#include "io/IStream.h"
 
-static const size_t g_chunkSize = 512 * 1024; // 512kb
+#include <string>
 
-void StreamChunker::sendClipboard(
-    const std::string_view &data, size_t size, ClipboardID id, uint32_t sequence, IEventQueue *events, void *eventTarget
-)
+// small enough that a chunk ahead of a mouse move goes out within a few milliseconds
+static const size_t g_chunkSize = 64 * 1024;
+
+StreamChunker::StreamChunker(IEventQueue *events, deskflow::IStream *stream) : m_events(events), m_stream(stream)
 {
-  // send first message (data size)
-  std::string dataSize = QString::number(size).toStdString();
-  ClipboardChunk *sizeMessage = ClipboardChunk::start(id, sequence, dataSize);
-
-  events->addEvent(Event(EventTypes::ClipboardSending, eventTarget, sizeMessage));
-
-  // send clipboard chunk with a fixed size
-  size_t sentLength = 0;
-  size_t chunkSize = g_chunkSize;
-
-  while (true) {
-    // make sure we don't read too much from the mock data.
-    if (sentLength + chunkSize > size) {
-      chunkSize = size - sentLength;
+  m_events->addHandler(EventTypes::StreamOutputFlushed, m_stream->getEventTarget(), [this](const auto &) {
+    if (m_waitingForFlush) {
+      sendNext();
     }
+  });
+}
 
-    std::string chunk(data.substr(sentLength, chunkSize).data(), chunkSize);
-    ClipboardChunk *dataChunk = ClipboardChunk::data(id, sequence, chunk);
+StreamChunker::~StreamChunker()
+{
+  m_events->removeHandler(EventTypes::StreamOutputFlushed, m_stream->getEventTarget());
+}
 
-    events->addEvent(Event(EventTypes::ClipboardSending, eventTarget, dataChunk));
+void StreamChunker::sendClipboard(std::string_view data, ClipboardID id, uint32_t sequence)
+{
+  m_pending.emplace_back(ClipboardChunk::start(id, sequence, std::to_string(data.size())));
+  // at least one data chunk, even when empty, as before
+  size_t sent = 0;
+  do {
+    m_pending.emplace_back(ClipboardChunk::data(id, sequence, std::string(data.substr(sent, g_chunkSize))));
+    sent += g_chunkSize;
+  } while (sent < data.size());
+  m_pending.emplace_back(ClipboardChunk::end(id, sequence));
 
-    sentLength += chunkSize;
-    if (sentLength == size) {
-      break;
-    }
+  LOG_DEBUG("sending clipboard size=%zu", data.size());
+
+  if (!m_waitingForFlush) {
+    sendNext();
+  }
+}
+
+void StreamChunker::sendNext()
+{
+  if (m_pending.empty()) {
+    m_waitingForFlush = false;
+    return;
   }
 
-  // send last message
-  ClipboardChunk *end = ClipboardChunk::end(id, sequence);
-
-  events->addEvent(Event(EventTypes::ClipboardSending, eventTarget, end));
-
-  LOG_DEBUG("sent clipboard size=%d", sentLength);
+  // the flag goes first: a write the socket takes at once may report the flush before send returns
+  m_waitingForFlush = true;
+  const auto chunk = std::move(m_pending.front());
+  m_pending.pop_front();
+  ClipboardChunk::send(m_stream, chunk.get());
 }
