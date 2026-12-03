@@ -35,6 +35,8 @@ function(_finalize_mac_codesign)
   # Use a stamp file because codesign modifies the binaries it signs.
   add_custom_command(
     OUTPUT ${stamp_file}
+    # extended attributes (e.g. from iCloud Drive) make codesign fail with "detritus not allowed"
+    COMMAND /usr/bin/xattr -cr "$<TARGET_BUNDLE_DIR:${CMAKE_PROJECT_PROPER_NAME}>"
     COMMAND /usr/bin/codesign
             --force
             --deep
