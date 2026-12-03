@@ -282,12 +282,30 @@ void StatusBar::setIndicator(const QColor &color, bool pulsing)
                                   .arg(color.green())
                                   .arg(color.blue()));
   if (pulsing) {
-    if (m_pulse->state() != QAbstractAnimation::Running)
+    if (m_pulse->state() == QAbstractAnimation::Stopped) {
       m_pulse->start();
+      if (!isVisible())
+        m_pulse->pause();
+    }
   } else {
     m_pulse->stop();
     static_cast<QGraphicsOpacityEffect *>(m_lblDot->graphicsEffect())->setOpacity(1.0);
   }
+}
+
+// the pulse repaints about 60 times a second, so it only runs while the window is shown (not in the tray)
+void StatusBar::showEvent(QShowEvent *e)
+{
+  QStatusBar::showEvent(e);
+  if (m_pulse->state() == QAbstractAnimation::Paused)
+    m_pulse->resume();
+}
+
+void StatusBar::hideEvent(QHideEvent *e)
+{
+  QStatusBar::hideEvent(e);
+  if (m_pulse->state() == QAbstractAnimation::Running)
+    m_pulse->pause();
 }
 
 void StatusBar::setClientLatency(const QString &client, double milliseconds)

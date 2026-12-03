@@ -43,6 +43,8 @@ Q_SIGNALS:
 
 protected:
   void changeEvent(QEvent *e) override;
+  void showEvent(QShowEvent *e) override;
+  void hideEvent(QHideEvent *e) override;
 
 private:
   void updateText();
