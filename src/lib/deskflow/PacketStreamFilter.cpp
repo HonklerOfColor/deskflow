@@ -10,6 +10,7 @@
 #include "deskflow/ProtocolTypes.h"
 
 #include <cstring>
+#include <vector>
 
 //
 // PacketStreamFilter
@@ -68,16 +69,17 @@ uint32_t PacketStreamFilter::read(void *buffer, uint32_t n)
 
 void PacketStreamFilter::write(const void *buffer, uint32_t count)
 {
-  // write the length of the payload
-  uint8_t length[4];
-  length[0] = (uint8_t)((count >> 24) & 0xff);
-  length[1] = (uint8_t)((count >> 16) & 0xff);
-  length[2] = (uint8_t)((count >> 8) & 0xff);
-  length[3] = (uint8_t)(count & 0xff);
-  getStream()->write(length, sizeof(length));
-
-  // write the payload
-  getStream()->write(buffer, count);
+  // length and payload in one write: the socket sends each write straight away, so two writes
+  // would cost two packets per message
+  std::vector<uint8_t> packet(4 + static_cast<size_t>(count));
+  packet[0] = (uint8_t)((count >> 24) & 0xff);
+  packet[1] = (uint8_t)((count >> 16) & 0xff);
+  packet[2] = (uint8_t)((count >> 8) & 0xff);
+  packet[3] = (uint8_t)(count & 0xff);
+  if (count != 0) {
+    std::memcpy(packet.data() + 4, buffer, count);
+  }
+  getStream()->write(packet.data(), static_cast<uint32_t>(packet.size()));
 }
 
 void PacketStreamFilter::shutdownInput()
