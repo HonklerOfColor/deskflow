@@ -219,13 +219,11 @@ bool Log::setFilter(const QString &maxPriority)
 
 void Log::setFilter(LogLevel::Level maxPriority)
 {
-  std::scoped_lock lock{m_mutex};
   m_maxPriority = maxPriority;
 }
 
 LogLevel::Level Log::getFilter() const
 {
-  std::scoped_lock lock{m_mutex};
   return m_maxPriority;
 }
 

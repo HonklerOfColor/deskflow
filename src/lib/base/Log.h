@@ -10,6 +10,7 @@
 
 #include "common/LogLevel.h"
 
+#include <atomic>
 #include <list>
 #include <mutex>
 
@@ -129,7 +130,8 @@ private:
   mutable std::mutex m_mutex;
   OutputterList m_outputters;
   OutputterList m_alwaysOutputters;
-  LogLevel::Level m_maxPriority;
+  // atomic, not under m_mutex: every log call reads it, and output() holds m_mutex while writing
+  std::atomic<LogLevel::Level> m_maxPriority;
 };
 
 /*!

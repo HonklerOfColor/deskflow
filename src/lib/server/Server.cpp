@@ -1711,7 +1711,8 @@ void Server::onMouseMoveSecondary(int32_t dx, int32_t dy)
 
   // TODO: move this to client side and use a qt setting or cli arg instead of env var.
   const static auto adjustEnv = "DESKFLOW_MOUSE_ADJUSTMENT";
-  if (const char *envVal = std::getenv(adjustEnv); envVal) {
+  static const char *const envVal = std::getenv(adjustEnv); // read once, not on every mouse move
+  if (envVal) {
     try {
       double multiplier = std::stod(envVal);
       dx = static_cast<int32_t>(std::round(dx * multiplier));
