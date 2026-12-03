@@ -39,6 +39,7 @@ public:
 Q_SIGNALS:
   void requestShowMyFingerprints();
   void requestUpdateVersion();
+  void latencyTextChanged(const QString &text); // e.g. "0.7 ms", empty when unknown
 
 protected:
   void changeEvent(QEvent *e) override;

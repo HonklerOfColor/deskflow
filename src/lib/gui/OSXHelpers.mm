@@ -155,3 +155,14 @@ void installQuitHandler(std::function<bool()> shouldQuit)
                                                                 s_isSystemShuttingDown = YES;
                                                               }];
 }
+
+void setMenuBarText(const QString &text)
+{
+  // QSystemTrayIcon only gets a square slot, so the text needs its own status item.
+  // created once (first call comes right after the tray icon) so it stays next to it.
+  static NSStatusItem *item =
+      [[[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength] retain];
+  item.button.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
+  item.button.title = text.toNSString();
+  item.visible = !text.isEmpty();
+}

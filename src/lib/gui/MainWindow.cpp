@@ -701,7 +701,18 @@ void MainWindow::setupTrayIcon()
   m_trayIcon->setContextMenu(trayMenu);
 
   setTrayIcon();
+  m_trayIcon->setToolTip(kAppName);
   m_trayIcon->show();
+
+  connect(m_statusBar, &StatusBar::latencyTextChanged, this, [this](const QString &text) {
+    m_trayIcon->setToolTip(text.isEmpty() ? kAppName : QStringLiteral("%1 · %2").arg(kAppName, text));
+#ifdef Q_OS_MACOS
+    setMenuBarText(text);
+#endif
+  });
+#ifdef Q_OS_MACOS
+  setMenuBarText({}); // reserve the slot next to the tray icon
+#endif
 }
 
 void MainWindow::applyConfig()

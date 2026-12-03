@@ -16,4 +16,5 @@ bool showOSXNotification(const QString &title, const QString &body);
 bool isOSXInterfaceStyleDark();
 void forceAppActive();
 void macOSNativeHide();
+void setMenuBarText(const QString &text);
 void installQuitHandler(std::function<bool()> shouldQuit);

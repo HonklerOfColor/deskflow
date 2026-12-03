@@ -301,6 +301,7 @@ void StatusBar::updateLatencyLabel()
   if (m_latencies.isEmpty()) {
     m_lblLatency->setVisible(false);
     m_lblLatency->setToolTip({});
+    Q_EMIT latencyTextChanged({});
     return;
   }
 
@@ -321,4 +322,5 @@ void StatusBar::updateLatencyLabel()
   );
   m_lblLatency->setToolTip(tr("Round trip time, measured every few seconds:\n%1").arg(lines.join('\n')));
   m_lblLatency->setVisible(true);
+  Q_EMIT latencyTextChanged(format(worst));
 }
