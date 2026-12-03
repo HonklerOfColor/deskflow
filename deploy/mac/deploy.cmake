@@ -13,11 +13,25 @@ if (OSX_BUNDLE)
   if (APPLE_CODESIGN_DEV)
     set(_codesign_identity "${APPLE_CODESIGN_DEV}")
   endif()
-  install(CODE "execute_process(COMMAND
-    ${DEPLOYQT}
-    \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_PROJECT_PROPER_NAME}.app\"
-    -hardened-runtime -timestamp \"-codesign=${_codesign_identity}\"
-  )")
+  set(_timestamp "--timestamp")
+  if (_codesign_identity STREQUAL "-")
+    set(_timestamp "") # ad-hoc signatures cannot carry a timestamp
+  endif()
+  set(_app "\${CMAKE_INSTALL_PREFIX}/${CMAKE_PROJECT_PROPER_NAME}.app")
+  # deploy for the core binary too, fill in what macdeployqt misses with Homebrew Qt, then sign once at the end
+  install(CODE "
+    execute_process(COMMAND ${DEPLOYQT} \"${_app}\"
+      \"-executable=${_app}/Contents/MacOS/${CMAKE_PROJECT_NAME}-core\"
+      COMMAND_ERROR_IS_FATAL ANY
+    )
+    set(APP_DIR \"${_app}\")
+    set(QT_LIB_DIR \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS}\")
+    include(\"${MY_DIR}/fixup-frameworks.cmake\")
+    execute_process(COMMAND codesign --force --deep --options runtime ${_timestamp}
+      -s \"${_codesign_identity}\" \"${_app}\"
+      COMMAND_ERROR_IS_FATAL ANY
+    )
+  ")
   set(CPACK_PACKAGE_ICON "${MY_DIR}/dmg-volume.icns")
   set(CPACK_DMG_BACKGROUND_IMAGE "${MY_DIR}/dmg-background.tiff")
   set(CPACK_DMG_DS_STORE_SETUP_SCRIPT "${MY_DIR}/generate_ds_store.applescript")
