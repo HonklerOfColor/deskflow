@@ -39,4 +39,5 @@ private:
   double m_keepAliveRate = kKeepAliveRate;
   EventQueueTimer *m_keepAliveTimer = nullptr;
   IEventQueue *m_events = nullptr;
+  double m_keepAliveSentAt = 0.0; // when the unanswered keep alive was sent, 0 if none
 };

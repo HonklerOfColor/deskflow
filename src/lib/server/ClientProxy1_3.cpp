@@ -8,9 +8,11 @@
 
 #include "server/ClientProxy1_3.h"
 
+#include "arch/Arch.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
 #include "deskflow/ProtocolUtil.h"
+#include "deskflow/ipc/CoreIpc.h"
 
 #include <cstring>
 
@@ -43,6 +45,17 @@ bool ClientProxy1_3::parseMessage(const uint8_t *code)
   if (memcmp(code, kMsgCKeepAlive, 4) == 0) {
     // reset alarm
     resetHeartbeatTimer();
+
+    // the client echoes our keep alive at once, so the gap is the round trip time
+    if (m_keepAliveSentAt > 0.0) {
+      const double ms = (Arch::time() - m_keepAliveSentAt) * 1000.0;
+      m_keepAliveSentAt = 0.0;
+      LOG_DEBUG("round trip to \"%s\": %.2f ms", getName().c_str(), ms);
+      ipcSendToClient(
+          QStringLiteral("clientLatency"),
+          QStringLiteral("%1,%2").arg(QString::fromStdString(getName())).arg(ms, 0, 'f', 2)
+      );
+    }
     return true;
   } else {
     return ClientProxy1_2::parseMessage(code);
@@ -95,4 +108,5 @@ void ClientProxy1_3::removeHeartbeatTimer()
 void ClientProxy1_3::keepAlive()
 {
   ProtocolUtil::writef(getStream(), kMsgCKeepAlive);
+  m_keepAliveSentAt = Arch::time();
 }

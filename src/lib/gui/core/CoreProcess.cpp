@@ -638,6 +638,13 @@ void CoreProcess::onCoreIpcMessageReceived(const QString &command, const QString
   } else if (command == "connectedClients") {
     const auto clients = args.isEmpty() ? QStringList() : args.split(",");
     Q_EMIT connectedClientsChanged(clients);
+  } else if (command == "clientLatency") {
+    // "<client name>,<round trip ms>", split on the last comma
+    const auto comma = args.lastIndexOf(',');
+    bool ok = false;
+    const double ms = args.mid(comma + 1).toDouble(&ok);
+    if (comma > 0 && ok)
+      Q_EMIT clientLatency(args.left(comma), ms);
   } else if (command == "secureSocket") {
     Q_EMIT secureSocket(true);
     if (args != m_secureSocketVersion) {

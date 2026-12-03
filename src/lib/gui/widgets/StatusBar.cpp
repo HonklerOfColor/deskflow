@@ -9,6 +9,7 @@
 #include "common/Settings.h"
 
 #include <QColor>
+#include <algorithm>
 #include <QEvent>
 #include <QFrame>
 #include <QGraphicsOpacityEffect>
@@ -32,6 +33,7 @@ StatusBar::StatusBar(QWidget *parent)
       m_lblStatus{new QLabel(this)},
       m_statusPill{new QFrame(this)},
       m_lblDot{new QLabel(this)},
+      m_lblLatency{new QLabel(this)},
       m_btnUpdate{new QPushButton(this)},
       m_retryTimer{new QTimer(this)}
 {
@@ -60,6 +62,8 @@ StatusBar::StatusBar(QWidget *parent)
   m_lblDot->setFixedSize(10, 10);
   pillLayout->addWidget(m_lblDot);
   pillLayout->addWidget(m_lblStatus);
+  m_lblLatency->setVisible(false);
+  pillLayout->addWidget(m_lblLatency);
 
   auto *dotOpacity = new QGraphicsOpacityEffect(m_lblDot);
   m_lblDot->setGraphicsEffect(dotOpacity);
@@ -101,6 +105,11 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
 {
   if (m_retryTimer->isActive())
     m_retryTimer->stop();
+
+  if (processState != ProcessState::Started || connectionState != ConnectionState::Connected) {
+    m_latencies.clear();
+    updateLatencyLabel();
+  }
   setSecurityIconVisible(false);
   switch (processState) {
     using enum ProcessState;
@@ -171,6 +180,12 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
 // clang-format on
 void StatusBar::setServerClients(const QStringList &clients)
 {
+  for (const auto &name : m_latencies.keys()) {
+    if (!clients.contains(name))
+      m_latencies.remove(name);
+  }
+  updateLatencyLabel();
+
   if (clients.isEmpty()) {
     m_lblStatus->setText(tr("%1 is waiting for clients").arg(kAppName));
     m_lblStatus->setToolTip("");
@@ -273,4 +288,37 @@ void StatusBar::setIndicator(const QColor &color, bool pulsing)
     m_pulse->stop();
     static_cast<QGraphicsOpacityEffect *>(m_lblDot->graphicsEffect())->setOpacity(1.0);
   }
+}
+
+void StatusBar::setClientLatency(const QString &client, double milliseconds)
+{
+  m_latencies.insert(client, milliseconds);
+  updateLatencyLabel();
+}
+
+void StatusBar::updateLatencyLabel()
+{
+  if (m_latencies.isEmpty()) {
+    m_lblLatency->setVisible(false);
+    m_lblLatency->setToolTip({});
+    return;
+  }
+
+  const auto format = [](double ms) {
+    return QStringLiteral("%1 ms").arg(ms, 0, 'f', ms < 10.0 ? 1 : 0);
+  };
+
+  QStringList lines;
+  double worst = 0.0;
+  for (auto it = m_latencies.cbegin(); it != m_latencies.cend(); ++it) {
+    worst = std::max(worst, it.value());
+    lines.append(QStringLiteral("%1: %2").arg(it.key(), format(it.value())));
+  }
+
+  //: Round trip time to the connected client(s), %1 is e.g. "0.8 ms"
+  m_lblLatency->setText(
+      m_latencies.size() == 1 ? QStringLiteral("· %1").arg(format(worst)) : tr("· max %1").arg(format(worst))
+  );
+  m_lblLatency->setToolTip(tr("Round trip time, measured every few seconds:\n%1").arg(lines.join('\n')));
+  m_lblLatency->setVisible(true);
 }

@@ -1396,6 +1396,16 @@ Enabling this setting will disable the server config GUI.</source>
         <source>Encryption Disabled</source>
         <translation>加密已禁用</translation>
     </message>
+    <message>
+        <source>· max %1</source>
+        <extracomment>Round trip time to the connected client(s), %1 is e.g. &quot;0.8 ms&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Round trip time, measured every few seconds:
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>i18n</name>
