@@ -36,6 +36,7 @@
 #include <AppKit/NSEvent.h>
 #include <AvailabilityMacros.h>
 #include <IOKit/hidsystem/event_status_driver.h>
+#include <Foundation/Foundation.h>
 #include <dispatch/dispatch.h>
 #include <libproc.h>
 #include <mach-o/dyld.h>
@@ -115,6 +116,13 @@ OSXComputer::OSXComputer(IEventQueue *events, bool isPrimary, bool enableLangSyn
       m_events(events),
       m_impl(nullptr)
 {
+  // the core runs as a background app (see App::run), so without this App Nap throttles
+  // its timers and threads and the forwarded cursor stutters. held for the process lifetime.
+  static id latencyActivity = [[[NSProcessInfo processInfo]
+      beginActivityWithOptions:NSActivityLatencyCritical | NSActivityUserInitiatedAllowingIdleSystemSleep
+                        reason:@"Deskflow forwards keyboard and mouse input in real time"] retain];
+  (void)latencyActivity;
+
   m_displayID = CGMainDisplayID();
   if (!updateComputerShape(m_displayID, 0)) {
     throw DisplayInvalidException("failed to initialize computer shape");
@@ -729,6 +737,8 @@ void OSXComputer::enable()
       // Use a semaphore to ensure m_eventTapRunLoop is set before enable() returns.
       auto sem = dispatch_semaphore_create(0);
       m_eventTapThread = std::thread([this, sem]() {
+        // input must not wait behind other work or land on efficiency cores
+        pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
         m_eventTapRunLoop = CFRunLoopGetCurrent();
         CFRunLoopAddSource(m_eventTapRunLoop, m_eventTapRLSR, kCFRunLoopDefaultMode);
         dispatch_semaphore_signal(sem);

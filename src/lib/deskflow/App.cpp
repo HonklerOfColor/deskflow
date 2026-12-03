@@ -24,6 +24,7 @@
 
 #if defined(Q_OS_MACOS)
 #include <ApplicationServices/ApplicationServices.h>
+#include <pthread.h>
 #endif
 
 #if defined(WINAPI_XWINDOWS) or defined(WINAPI_LIBEI)
@@ -66,6 +67,11 @@ void App::run(QThread &coreThread)
 
   connect(&coreThread, &QThread::started, this, [this, &coreThread]() {
     LOG_DEBUG("core thread started");
+
+#if defined(Q_OS_MACOS)
+    // this thread handles every forwarded input event, keep it on performance cores
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
 
 #if MAC_OS_X_VERSION_10_7
     // dock hide only supported on lion :(

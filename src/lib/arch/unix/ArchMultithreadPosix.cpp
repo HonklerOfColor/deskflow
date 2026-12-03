@@ -623,6 +623,11 @@ void ArchMultithreadPosix::doThreadFunc(ArchThread thread)
   // default priority is slightly below normal
   setPriorityOfThread(thread, 1);
 
+#if defined(__APPLE__)
+  // the socket multiplexer runs here; network I/O for input events must not be throttled
+  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
+
   // wait for parent to initialize this object
   {
     std::scoped_lock lock{m_threadMutex};
