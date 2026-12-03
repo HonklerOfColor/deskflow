@@ -158,6 +158,15 @@ void TCPSocket::write(const void *buffer, uint32_t n)
 
     // there's data to write
     m_flushed = false;
+
+    // send at once instead of waking the multiplexer thread for every small message (mouse motion);
+    // a write job only takes what the socket cannot accept right now
+    if (wasEmpty && m_connected) {
+      writeOutput();
+      if (m_writable && m_outputBuffer.getSize() == 0) {
+        return;
+      }
+    }
   }
 
   // make sure we're waiting to write
@@ -487,6 +496,36 @@ ISocketMultiplexerJob *TCPSocket::serviceConnecting(ISocketMultiplexerJob *job, 
   return job;
 }
 
+TCPSocket::JobResult TCPSocket::writeOutput()
+{
+  // note -- must have m_mutex locked on entry
+  using enum EventTypes;
+  using enum JobResult;
+  try {
+    return doWrite();
+  } catch (ArchNetworkShutdownException &) {
+    // remote read end of stream hungup.  our output side
+    // has therefore shutdown.
+    onOutputShutdown();
+    sendEvent(StreamOutputShutdown);
+    if (!m_readable && m_inputBuffer.getSize() == 0) {
+      sendEvent(SocketDisconnected);
+      m_connected = false;
+    }
+  } catch (ArchNetworkDisconnectedException &) {
+    // stream hungup
+    onDisconnected();
+    sendEvent(SocketDisconnected);
+  } catch (ArchNetworkException &e) {
+    // other write error
+    LOG_WARN("error writing socket: %s", e.what());
+    onDisconnected();
+    sendEvent(StreamOutputError);
+    sendEvent(SocketDisconnected);
+  }
+  return New;
+}
+
 ISocketMultiplexerJob *TCPSocket::serviceConnected(ISocketMultiplexerJob *job, bool read, bool write, bool error)
 {
   using enum EventTypes;
@@ -503,31 +542,7 @@ ISocketMultiplexerJob *TCPSocket::serviceConnected(ISocketMultiplexerJob *job, b
   JobResult writeResult = Retry;
 
   if (write) {
-    try {
-      writeResult = doWrite();
-    } catch (ArchNetworkShutdownException &) {
-      // remote read end of stream hungup.  our output side
-      // has therefore shutdown.
-      onOutputShutdown();
-      sendEvent(StreamOutputShutdown);
-      if (!m_readable && m_inputBuffer.getSize() == 0) {
-        sendEvent(SocketDisconnected);
-        m_connected = false;
-      }
-      writeResult = New;
-    } catch (ArchNetworkDisconnectedException &) {
-      // stream hungup
-      onDisconnected();
-      sendEvent(SocketDisconnected);
-      writeResult = New;
-    } catch (ArchNetworkException &e) {
-      // other write error
-      LOG_WARN("error writing socket: %s", e.what());
-      onDisconnected();
-      sendEvent(StreamOutputError);
-      sendEvent(SocketDisconnected);
-      writeResult = New;
-    }
+    writeResult = writeOutput();
   }
 
   if (read && m_readable) {

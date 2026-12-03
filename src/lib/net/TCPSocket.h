@@ -130,6 +130,7 @@ protected:
 private:
   void init();
 
+  JobResult writeOutput();
   void sendConnectionFailedEvent(const char *);
   void onConnected();
   void onInputShutdown();
