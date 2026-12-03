@@ -12,6 +12,8 @@
 
 class QPushButton;
 class QLabel;
+class QFrame;
+class QPropertyAnimation;
 
 using ProcessState = deskflow::core::ProcessState;
 using ConnectionState = deskflow::core::ConnectionState;
@@ -42,9 +44,13 @@ protected:
 private:
   void updateText();
   void updateTimerLabel();
+  void setIndicator(const QColor &color, bool pulsing);
   QPushButton *m_btnFingerprint = nullptr;
   QLabel *m_lblSecurityIcon = nullptr;
   QLabel *m_lblStatus = nullptr;
+  QFrame *m_statusPill = nullptr;
+  QLabel *m_lblDot = nullptr;
+  QPropertyAnimation *m_pulse = nullptr;
   QPushButton *m_btnUpdate = nullptr;
   bool m_encrypted = false;
   QString m_securityLevel;

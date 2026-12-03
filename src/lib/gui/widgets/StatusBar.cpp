@@ -8,16 +8,30 @@
 #include "common/Constants.h"
 #include "common/Settings.h"
 
+#include <QColor>
 #include <QEvent>
+#include <QFrame>
+#include <QGraphicsOpacityEffect>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QPropertyAnimation>
 #include <QPushButton>
 #include <QTimer>
+
+namespace {
+const QColor kIdle(142, 142, 147);   // grey: not running
+const QColor kBusy(255, 159, 10);    // amber: starting, connecting, waiting
+const QColor kOk(52, 199, 89);       // green: connected
+const QColor kError(255, 69, 58);    // red: disconnected
+} // namespace
 
 StatusBar::StatusBar(QWidget *parent)
     : QStatusBar{parent},
       m_btnFingerprint{new QPushButton(this)},
       m_lblSecurityIcon{new QLabel(this)},
       m_lblStatus{new QLabel(this)},
+      m_statusPill{new QFrame(this)},
+      m_lblDot{new QLabel(this)},
       m_btnUpdate{new QPushButton(this)},
       m_retryTimer{new QTimer(this)}
 {
@@ -38,7 +52,31 @@ StatusBar::StatusBar(QWidget *parent)
   insertPermanentWidget(1, m_lblSecurityIcon);
 
   m_lblStatus->setText(tr("%1 is not running").arg(kAppName));
-  insertPermanentWidget(2, m_lblStatus, 1);
+  // status pill: coloured dot and text on a tinted rounded background, left aligned
+  m_statusPill->setObjectName(QStringLiteral("statusPill"));
+  auto *pillLayout = new QHBoxLayout(m_statusPill);
+  pillLayout->setContentsMargins(8, 2, 10, 2);
+  pillLayout->setSpacing(6);
+  m_lblDot->setFixedSize(10, 10);
+  pillLayout->addWidget(m_lblDot);
+  pillLayout->addWidget(m_lblStatus);
+
+  auto *dotOpacity = new QGraphicsOpacityEffect(m_lblDot);
+  m_lblDot->setGraphicsEffect(dotOpacity);
+  m_pulse = new QPropertyAnimation(dotOpacity, "opacity", this);
+  m_pulse->setDuration(1400);
+  m_pulse->setKeyValueAt(0.0, 1.0);
+  m_pulse->setKeyValueAt(0.5, 0.25);
+  m_pulse->setKeyValueAt(1.0, 1.0);
+  m_pulse->setEasingCurve(QEasingCurve::InOutSine);
+  m_pulse->setLoopCount(-1);
+
+  auto *statusRow = new QWidget(this);
+  auto *rowLayout = new QHBoxLayout(statusRow);
+  rowLayout->setContentsMargins(0, 0, 0, 0);
+  rowLayout->addWidget(m_statusPill);
+  rowLayout->addStretch();
+  insertPermanentWidget(2, statusRow, 1);
 
   m_btnUpdate->setVisible(false);
   m_btnUpdate->setFlat(true);
@@ -54,6 +92,7 @@ StatusBar::StatusBar(QWidget *parent)
   connect(m_retryTimer, &QTimer::timeout, this, &StatusBar::updateTimerLabel);
 
   updateText();
+  setIndicator(kIdle, false);
   adjustSize();
 }
 
@@ -68,21 +107,25 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
     case Starting:
       m_connectionInterval = -1;
       m_lblStatus->setText(tr("%1 is starting...").arg(kAppName));
+      setIndicator(kBusy, true);
       break;
 
     case RetryPending:
       m_connectionInterval = -1;
       m_lblStatus->setText(tr("%1 will retry in a moment...").arg(kAppName));
+      setIndicator(kBusy, true);
       break;
 
     case Stopping:
         m_connectionInterval = -1;
       m_lblStatus->setText(tr("%1 is stopping...").arg(kAppName));
+      setIndicator(kIdle, true);
       break;
 
     case Stopped:
       m_connectionInterval = -1;
       m_lblStatus->setText(tr("%1 is not running").arg(kAppName));
+      setIndicator(kIdle, false);
       break;
 
     case Started: {
@@ -94,10 +137,12 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
             setSecurityIconVisible(true);
             m_lblStatus->setText(tr("%1 is waiting for clients").arg(kAppName));
           }
+          setIndicator(kBusy, true);
           break;
         }
 
         case Connecting:
+          setIndicator(kBusy, true);
           updateTimerLabel();
           if (Settings::value(Settings::Client::DynamicConnectionRetry).toBool())
             m_retryTimer->start();
@@ -105,6 +150,7 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
 
         case Connected: {
           setSecurityIconVisible(true);
+          setIndicator(kOk, false);
           m_connectionInterval = -1;
           if (!isServer) {
             m_lblStatus->setText(tr("%1 is connected as client of %2")
@@ -115,6 +161,7 @@ void StatusBar::setStatus(ConnectionState connectionState, ProcessState processS
 
         case Disconnected:
           m_lblStatus->setText(tr("%1 is disconnected").arg(kAppName));
+          setIndicator(kError, false);
           m_connectionInterval = -1;
           break;
       }
@@ -127,8 +174,10 @@ void StatusBar::setServerClients(const QStringList &clients)
   if (clients.isEmpty()) {
     m_lblStatus->setText(tr("%1 is waiting for clients").arg(kAppName));
     m_lblStatus->setToolTip("");
+    setIndicator(kBusy, true);
     return;
   }
+  setIndicator(kOk, false);
   const auto clientCount = static_cast<int>(clients.size());
   static const auto comma = QStringLiteral(", ");
   static const auto newLine = QStringLiteral("\n");
@@ -208,4 +257,20 @@ void StatusBar::setSecurityLevel(const QString &securityLevel)
   m_securityLevel = securityLevel;
   const auto txt = m_encrypted ? tr("%1 Encryption Enabled").arg(m_securityLevel) : tr("Encryption Disabled");
   m_lblSecurityIcon->setToolTip(txt);
+}
+
+void StatusBar::setIndicator(const QColor &color, bool pulsing)
+{
+  m_lblDot->setStyleSheet(QStringLiteral("background-color: %1; border-radius: 5px;").arg(color.name()));
+  m_statusPill->setStyleSheet(QStringLiteral("#statusPill { background-color: rgba(%1, %2, %3, 40); border-radius: 10px; }")
+                                  .arg(color.red())
+                                  .arg(color.green())
+                                  .arg(color.blue()));
+  if (pulsing) {
+    if (m_pulse->state() != QAbstractAnimation::Running)
+      m_pulse->start();
+  } else {
+    m_pulse->stop();
+    static_cast<QGraphicsOpacityEffect *>(m_lblDot->graphicsEffect())->setOpacity(1.0);
+  }
 }
